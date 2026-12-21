@@ -1,4 +1,4 @@
-name: Tibo notices and daily market mail
+name: Daily market mail
 
 on:
   schedule:
@@ -88,19 +88,9 @@ jobs:
         env:
           TIBO_MAIL_CONFIG: ${{ secrets.TIBO_MAIL_CONFIG }}
         run: python tibo_tweet_mail.py run-market
-      - name: Persist market checkpoint before checking notices
+      - name: Persist market checkpoint
         id: market_save
         if: ${{ !cancelled() && steps.state.outcome == 'success' }}
-        run: python cloud_state.py save
-      - name: Check reset notices
-        id: notices
-        if: ${{ !cancelled() && steps.market_save.outcome == 'success' }}
-        env:
-          TIBO_MAIL_CONFIG: ${{ secrets.TIBO_MAIL_CONFIG }}
-        run: python tibo_tweet_mail.py run-notices
-      - name: Save delivery checkpoints even if a source failed
-        id: save
-        if: always() && steps.state.outcome == 'success'
         run: python cloud_state.py save
       - name: Summarize results
         if: always()
@@ -109,8 +99,6 @@ jobs:
           STATE_RESULT: ${{ steps.state.outcome }}
           MARKET_RESULT: ${{ steps.market.outcome }}
           MARKET_SAVE_RESULT: ${{ steps.market_save.outcome }}
-          NOTICES_RESULT: ${{ steps.notices.outcome }}
-          SAVE_RESULT: ${{ steps.save.outcome }}
           DIAGNOSE_RESULT: ${{ steps.diagnose.outcome }}
           SMTP_TEST_RESULT: ${{ steps.smtp_test.outcome }}
         run: |
@@ -123,9 +111,6 @@ jobs:
               report.write('| 阶段 | 结果 |\n|---|---|\n')
               for label, key in [('配置', 'CONFIG_RESULT'), ('诊断', 'DIAGNOSE_RESULT'),
                                  ('测试邮件', 'SMTP_TEST_RESULT'), ('状态恢复', 'STATE_RESULT'),
-                                 ('行情', 'MARKET_RESULT'), ('行情状态保存', 'MARKET_SAVE_RESULT'),
-                                 ('重置通知', 'NOTICES_RESULT'),
-                                 ('状态保存', 'SAVE_RESULT')]:
+                                 ('行情', 'MARKET_RESULT'), ('行情状态保存', 'MARKET_SAVE_RESULT')]:
                   report.write(f'| {label} | {os.environ.get(key) or "未执行"} |\n')
-              report.write('\n行情与时间线分别执行；某一来源失败不代表其他邮件未发送。\n')
           PY
